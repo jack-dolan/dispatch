@@ -1,0 +1,29 @@
+# Corpus — raw/unanonymized data is NEVER committed
+corpus/raw/
+substitution_map.json
+
+# Secrets / config
+.env
+*.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# macOS
+.DS_Store
+
+# Editors
+.idea/
+*.swp

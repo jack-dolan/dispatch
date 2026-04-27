@@ -1,0 +1,126 @@
+HUMAN TODO — DISPATCH
+======================
+Things only you can do, in rough priority order.
+Update this file as items are completed or as decisions are made.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+HARD BLOCKERS — nothing else can start until these are done
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[ ] Export 15–20 postmortems from Google Docs as Markdown or plain text
+    → place in corpus/raw/postmortems/ (gitignored)
+    → naming: pm-YYYY-MM-DD-<short-slug>.md
+
+[ ] Write or collect 10–15 runbooks covering the incident types in those postmortems
+    → place in corpus/raw/runbooks/ (gitignored)
+    → naming: rb-<service>-<alert-type>.md
+
+[ ] Create substitution_map.json (gitignored) — map real names → generic:
+      service names:   "homepage-api" → "service-a"
+      alert names:     "homepage-5xx-rate-high" → "service-a-5xx-rate"
+      team/org names, instance IDs, URLs, any other PII/internal identifiers
+    → apply this map consistently across ALL documents so cross-doc references stay valid
+
+[ ] Run anonymization pass and commit results to:
+      corpus/anonymized/postmortems/
+      corpus/anonymized/runbooks/
+
+[ ] Author 15–20 alert definitions in corpus/anonymized/alert_definitions/
+    → naming: alert-<alert-name>.md
+    → schema: alert_name, severity, trigger_condition, affected_services,
+              typical_causes, runbook_refs
+
+When all of the above are done, give Claude this prompt:
+  "The corpus is ready. Let's build the ingestion pipeline —
+   Claude-based extraction from raw postmortem text to the canonical schema."
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+OPEN ARCHITECTURAL DECISIONS — decide before the relevant sprint
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[ ] Eval CI strategy
+    Options: self-hosted k3s runner vs. GitHub Actions hitting deployed API
+    Decide before the CI sprint. Consider: k3s runner keeps eval data off GitHub infra;
+    GitHub Actions is simpler to set up.
+
+[ ] Prometheus metric names and labels
+    Proposed set (discuss with Claude before writing any instrumented code):
+      query_latency_seconds     histogram
+      tokens_used_total         counter  [label: type=input|output]
+      retrieval_precision_at_k  gauge
+      tool_calls_total          counter
+      judge_score               histogram
+      cost_per_query_usd        gauge
+    Prompt: "Let's finalize the Prometheus metric names and Grafana dashboard layout
+             before I write any instrumented code."
+
+[ ] Grafana dashboard story
+    What should be visible at a glance: latency, judge score trend,
+    retrieval precision, cost per query. Decide layout/panels before the
+    observability sprint.
+
+[ ] Alert thresholds
+    What triggers a Grafana alert? (e.g., judge score below X, p99 latency above Y)
+    Define during the observability sprint alongside the dashboard.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+THINGS TO DO ONCE THE CORPUS EXISTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[ ] Manual retrieval ground truth annotation
+    For each eval case, label which documents are relevant.
+    This must happen before the first eval run.
+    Prompt: "Let's design the annotation format and do the ground truth pass."
+
+[ ] Red-team case authoring
+    Categories (3–5 cases each):
+      - no-match (corpus has nothing relevant)
+      - ambiguous alert (could be multiple root causes)
+      - contradictory runbooks
+      - multi-cause incident
+      - stale runbook (doc is outdated vs. incident)
+      - right-doc-wrong-conclusion (model retrieves correctly but reasons wrong)
+    Prompt: "Let's build the red-team eval suite. Here's the corpus."
+
+[ ] Eval contamination check
+    Hold out a subset of real postmortems.
+    After evals run, compare model performance on real vs. synthetic cases —
+    suspicious gaps suggest training data contamination.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+GITHUB SETUP
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[ ] Create repo at github.com/jack-dolan/dispatch (public)
+[ ] Add remote and push:
+      git remote add origin git@github.com:jack-dolan/dispatch.git
+      git push -u origin main
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SPRINT KICKOFF PROMPTS — save these for when you're ready
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+After corpus is ready:
+  "The corpus is ready. Let's build the ingestion pipeline —
+   Claude-based extraction from raw postmortem text to the canonical schema."
+
+After ingestion pipeline is working:
+  "Ingestion is done. Let's set up Qdrant on k3s and build the retrieval stack —
+   embedding, indexing, hybrid search, and cross-encoder reranking."
+
+After retrieval is working:
+  "Retrieval is working. Let's build the agent loop — custom tool-call harness,
+   four tools, termination logic, and structured output validation."
+
+After agent loop is working:
+  "The agent loop is working. Let's build the eval suite —
+   golden cases, GPT-4o judge, scoring pipeline."
+
+After evals are in place:
+  "Evals are running. Let's add observability — Prometheus metrics,
+   Grafana dashboard, and the FastAPI wrapper."
